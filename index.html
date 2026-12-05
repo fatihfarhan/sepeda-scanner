@@ -68,41 +68,54 @@ function show(message){
   resultBox.innerText=message;
 }
 
-function sendRequest(action, extra={}){
-  const pin=document.getElementById("pin").value.trim();
 
-  if(!pin){
+function sendRequest(action, extra = {}) {
+  const pin = document.getElementById("pin").value.trim();
+
+  if (!pin) {
     show("Masukkan PIN petugas terlebih dahulu.");
     return;
   }
 
-  if(pendingNonce){
+  if (pendingNonce) {
     show("Permintaan sebelumnya masih diproses.");
     return;
   }
 
-  const nonce=crypto.randomUUID();
-  pendingNonce=nonce;
+  try {
+    const nonce = (crypto.randomUUID)
+      ? crypto.randomUUID()
+      : String(Date.now()) + Math.random().toString(36).slice(2);
 
-  const form=document.getElementById("apiForm");
-  form.elements.action.value=action;
-  form.elements.pin.value=pin;
-  form.elements.activity.value=extra.activity||"";
-  form.elements.token.value=extra.token||"";
-  form.elements.nonce.value=nonce;
+    pendingNonce = nonce;
 
-  show("Menghubungkan ke database SEPEDA...");
+    const form = document.getElementById("apiForm");
 
-  form.submit();
+    form.querySelector('[name="action"]').value = action;
+    form.querySelector('[name="pin"]').value = pin;
+    form.querySelector('[name="activity"]').value = extra.activity || "";
+    form.querySelector('[name="token"]').value = extra.token || "";
+    form.querySelector('[name="nonce"]').value = nonce;
 
-  setTimeout(()=>{
-    if(pendingNonce===nonce){
-      pendingNonce=null;
-      busy=false;
-      show("Belum menerima jawaban dari server. Periksa deployment Apps Script dan coba lagi.");
-    }
-  },20000);
+    show("Menghubungkan ke database SEPEDA...");
+
+    form.submit();
+
+    setTimeout(() => {
+      if (pendingNonce === nonce) {
+        pendingNonce = null;
+        busy = false;
+        show("Server belum memberikan jawaban. Silakan coba lagi.");
+      }
+    }, 20000);
+
+  } catch (error) {
+    pendingNonce = null;
+    busy = false;
+    show("Terjadi kesalahan: " + error.message);
+  }
 }
+
 
 window.addEventListener("message",event=>{
   const msg=event.data;
