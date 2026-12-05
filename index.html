@@ -2,103 +2,235 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SEPEDA QR Scanner</title>
-  <script src="https://unpkg.com/html5-qrcode"></script>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      background: #f1f5f9;
-      margin: 0;
-      padding: 20px;
-      text-align: center;
-    }
-    .container {
-      max-width: 500px;
-      margin: 30px auto;
-      background: white;
-      padding: 20px;
-      border-radius: 15px;
-    }
-    h1 { color: #17365d; }
-    button {
-      padding: 12px 20px;
-      margin: 8px;
-      border: 0;
-      border-radius: 8px;
-      background: #17365d;
-      color: white;
-      font-weight: bold;
-      cursor: pointer;
-    }
-    #reader { width: 100%; margin-top: 20px; }
-    #result {
-      margin-top: 20px;
-      padding: 15px;
-      background: #e2e8f0;
-      border-radius: 8px;
-      overflow-wrap: anywhere;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEPEDA QR Scanner</title>
+<script src="https://unpkg.com/html5-qrcode"></script>
+<style>
+*{box-sizing:border-box}
+body{font-family:Arial,sans-serif;background:#f1f5f9;margin:0;padding:18px;color:#172033}
+.container{max-width:550px;margin:20px auto;background:white;padding:22px;border-radius:16px}
+h1{text-align:center;color:#17365d}
+label{display:block;margin-top:14px;font-weight:bold}
+input,select{width:100%;padding:12px;margin-top:7px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px}
+button{padding:13px;border:0;border-radius:8px;background:#17365d;color:white;font-weight:bold;cursor:pointer;margin-top:12px;width:100%}
+button.secondary{background:#64748b}
+#reader{width:100%;margin-top:18px}
+#result{margin-top:18px;padding:16px;background:#e2e8f0;border-radius:10px;overflow-wrap:anywhere;line-height:1.6}
+.small{font-size:13px;color:#64748b;text-align:center}
+</style>
 </head>
 <body>
-  <div class="container">
-    <h1>SEPEDA QR Scanner</h1>
-    <p>Uji kamera untuk sistem pemindaian peserta.</p>
+<div class="container">
+<h1>SEPEDA QR SCANNER</h1>
+<p class="small">Sistem pemindaian peserta dan checkpoint</p>
 
-    <button onclick="startCamera()">DETEKSI KAMERA</button>
-    <button onclick="stopCamera()">HENTIKAN KAMERA</button>
+<label>PIN Petugas</label>
+<input id="pin" type="password" placeholder="Masukkan PIN petugas">
 
-    <div id="reader"></div>
-    <div id="result">Kamera belum dijalankan.</div>
-  </div>
+<label>Aktivitas</label>
+<select id="activity">
+<option value="AMBIL_BIB">Pengambilan BIB</option>
+<option value="POS_1">Check-in Pos 1</option>
+<option value="POS_2">Check-in Pos 2</option>
+</select>
 
-  <script>
-    let scanner = null;
-    let started = false;
+<button onclick="startCamera()">MULAI SCAN QR</button>
+<button class="secondary" onclick="stopCamera()">HENTIKAN KAMERA</button>
+<button class="secondary" onclick="loadDashboard()">MUAT DASHBOARD</button>
 
-    async function startCamera() {
-      const result = document.getElementById("result");
+<div id="reader"></div>
+<div id="result">Scanner siap digunakan.</div>
+<div id="dashboard"></div>
+</div>
 
-      try {
-        if (started) return;
+<iframe name="sepedaFrame" id="sepedaFrame" style="display:none"></iframe>
 
-        scanner = new Html5Qrcode("reader");
-        result.innerText = "Meminta izin kamera...";
+<form id="apiForm" method="POST"
+action="https://script.google.com/macros/s/AKfycbzN7RC_GBGuOG8d7dUhwPVXDpMu5QCpNA2F7d7rcsu2vRao2oD9IfDUHjplnIBdyli7/exec"
+target="sepedaFrame">
+<input type="hidden" name="action">
+<input type="hidden" name="pin">
+<input type="hidden" name="activity">
+<input type="hidden" name="token">
+<input type="hidden" name="nonce">
+</form>
 
-        const cameras = await Html5Qrcode.getCameras();
+<script>
+let scanner=null;
+let started=false;
+let busy=false;
+let pendingNonce=null;
 
-        if (!cameras || cameras.length === 0) {
-          result.innerText = "Kamera tidak ditemukan.";
+const resultBox=document.getElementById("result");
+
+function show(message){
+  resultBox.innerText=message;
+}
+
+function sendRequest(action, extra={}){
+  const pin=document.getElementById("pin").value.trim();
+
+  if(!pin){
+    show("Masukkan PIN petugas terlebih dahulu.");
+    return;
+  }
+
+  if(pendingNonce){
+    show("Permintaan sebelumnya masih diproses.");
+    return;
+  }
+
+  const nonce=crypto.randomUUID();
+  pendingNonce=nonce;
+
+  const form=document.getElementById("apiForm");
+  form.elements.action.value=action;
+  form.elements.pin.value=pin;
+  form.elements.activity.value=extra.activity||"";
+  form.elements.token.value=extra.token||"";
+  form.elements.nonce.value=nonce;
+
+  show("Menghubungkan ke database SEPEDA...");
+
+  form.submit();
+
+  setTimeout(()=>{
+    if(pendingNonce===nonce){
+      pendingNonce=null;
+      busy=false;
+      show("Belum menerima jawaban dari server. Periksa deployment Apps Script dan coba lagi.");
+    }
+  },20000);
+}
+
+window.addEventListener("message",event=>{
+  const msg=event.data;
+
+  if(!msg || msg.type!=="SEPEDA_RESPONSE")return;
+  if(!pendingNonce || msg.nonce!==pendingNonce)return;
+
+  pendingNonce=null;
+  busy=false;
+
+  const response=msg.result;
+
+  if(!response.success){
+    show("GAGAL: "+response.error);
+    return;
+  }
+
+  if(response.data && response.data.participants){
+    renderDashboard(response.data);
+    show("Dashboard berhasil dimuat.");
+    return;
+  }
+
+  const p=response.data;
+  show(
+    (p.duplicate?"QR SUDAH DIGUNAKAN":"CHECK-IN BERHASIL")+
+    "\n\nNama: "+p.name+
+    "\nNomor BIB: "+p.bib+
+    "\nAktivitas: "+p.activity+
+    "\n\n"+p.message
+  );
+});
+
+async function startCamera(){
+  if(!document.getElementById("pin").value.trim()){
+    show("Masukkan PIN petugas terlebih dahulu.");
+    return;
+  }
+
+  if(started)return;
+
+  try{
+    scanner=new Html5Qrcode("reader");
+    show("Mendeteksi kamera...");
+
+    const cameras=await Html5Qrcode.getCameras();
+
+    if(!cameras.length){
+      show("Kamera tidak ditemukan.");
+      return;
+    }
+
+    await scanner.start(
+      cameras[0].id,
+      {fps:10,qrbox:250},
+      decodedText=>{
+        if(busy)return;
+
+        let token=decodedText;
+
+        try{
+          const url=new URL(decodedText);
+          token=url.searchParams.get("p")||decodedText;
+        }catch(e){}
+
+        if(!token || !/^[a-zA-Z0-9_-]+$/.test(token)){
+          show("QR tidak memiliki token peserta yang valid.");
           return;
         }
 
-        await scanner.start(
-          cameras[0].id,
-          { fps: 10, qrbox: 250 },
-          (decodedText) => {
-            result.innerText = "QR TERDETEKSI:\n" + decodedText;
-          },
-          () => {}
-        );
+        busy=true;
+        show("QR terdeteksi. Memeriksa peserta...");
+        sendRequest("scan",{
+          token:token,
+          activity:document.getElementById("activity").value
+        });
+      },
+      ()=>{}
+    );
 
-        started = true;
-        result.innerText = "Kamera berhasil aktif. Arahkan ke QR.";
+    started=true;
+    show("Kamera aktif. Arahkan ke QR peserta.");
 
-      } catch (error) {
-        result.innerText = "GAGAL MEMBUKA KAMERA:\n" + error;
-      }
+  }catch(error){
+    show("Kamera gagal dibuka: "+error);
+  }
+}
+
+async function stopCamera(){
+  if(scanner && started){
+    try{
+      await scanner.stop();
+      started=false;
+      show("Kamera dihentikan.");
+    }catch(error){
+      show("Gagal menghentikan kamera: "+error);
     }
+  }
+}
 
-    async function stopCamera() {
-      if (scanner && started) {
-        await scanner.stop();
-        started = false;
-        document.getElementById("result").innerText =
-          "Kamera dihentikan.";
-      }
-    }
-  </script>
+function loadDashboard(){
+  sendRequest("dashboard");
+}
+
+function renderDashboard(data){
+  const target=document.getElementById("dashboard");
+
+  target.innerHTML=`
+    <h3>Dashboard SEPEDA</h3>
+    <p>Total peserta: ${data.total}</p>
+    <p>Sudah ambil BIB: ${data.bibTaken}</p>
+    <p>Check-in Pos 1: ${data.pos1}</p>
+    <p>Check-in Pos 2: ${data.pos2}</p>
+    <hr>
+  `;
+
+  data.participants.forEach(p=>{
+    const item=document.createElement("div");
+    item.style.padding="10px";
+    item.style.borderBottom="1px solid #ddd";
+    item.textContent=
+      p.name+" | BIB "+p.bib+
+      " | BIB: "+p.bibTaken+
+      " | Pos 1: "+p.pos1+
+      " | Pos 2: "+p.pos2;
+    target.appendChild(item);
+  });
+}
+</script>
 </body>
 </html>
