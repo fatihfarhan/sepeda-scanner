@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -16,11 +15,12 @@ input,select{width:100%;padding:12px;margin-top:7px;border:1px solid #cbd5e1;bor
 button{padding:13px;border:0;border-radius:8px;background:#17365d;color:white;font-weight:bold;cursor:pointer;margin-top:12px;width:100%}
 button.secondary{background:#64748b}
 #reader{width:100%;margin-top:18px}
-#result{margin-top:18px;padding:16px;background:#e2e8f0;border-radius:10px;overflow-wrap:anywhere;line-height:1.6}
+#result{margin-top:18px;padding:16px;background:#e2e8f0;border-radius:10px;overflow-wrap:anywhere;line-height:1.6;white-space:pre-line}
 .small{font-size:13px;color:#64748b;text-align:center}
 </style>
 </head>
 <body>
+
 <div class="container">
 <h1>SEPEDA QR SCANNER</h1>
 <p class="small">Sistem pemindaian peserta dan checkpoint</p>
@@ -57,17 +57,16 @@ target="sepedaFrame">
 </form>
 
 <script>
-let scanner=null;
-let started=false;
-let busy=false;
-let pendingNonce=null;
+let scanner = null;
+let started = false;
+let busy = false;
+let pendingNonce = null;
 
-const resultBox=document.getElementById("result");
+const resultBox = document.getElementById("result");
 
-function show(message){
-  resultBox.innerText=message;
+function show(message) {
+  resultBox.innerText = message;
 }
-
 
 function sendRequest(action, extra = {}) {
   const pin = document.getElementById("pin").value.trim();
@@ -82,73 +81,62 @@ function sendRequest(action, extra = {}) {
     return;
   }
 
-  try {
-    const nonce = (crypto.randomUUID)
-      ? crypto.randomUUID()
-      : String(Date.now()) + Math.random().toString(36).slice(2);
+  const nonce = (crypto.randomUUID)
+    ? crypto.randomUUID()
+    : String(Date.now()) + Math.random().toString(36).slice(2);
 
-    pendingNonce = nonce;
+  pendingNonce = nonce;
 
-    const form = document.getElementById("apiForm");
+  const form = document.getElementById("apiForm");
+  form.querySelector('[name="action"]').value = action;
+  form.querySelector('[name="pin"]').value = pin;
+  form.querySelector('[name="activity"]').value = extra.activity || "";
+  form.querySelector('[name="token"]').value = extra.token || "";
+  form.querySelector('[name="nonce"]').value = nonce;
 
-    form.querySelector('[name="action"]').value = action;
-    form.querySelector('[name="pin"]').value = pin;
-    form.querySelector('[name="activity"]').value = extra.activity || "";
-    form.querySelector('[name="token"]').value = extra.token || "";
-    form.querySelector('[name="nonce"]').value = nonce;
+  show("Menghubungkan ke database SEPEDA...");
+  form.submit();
 
-    show("Menghubungkan ke database SEPEDA...");
-
-    form.submit();
-
-    setTimeout(() => {
-      if (pendingNonce === nonce) {
-        pendingNonce = null;
-        busy = false;
-        show("Server belum memberikan jawaban. Silakan coba lagi.");
-      }
-    }, 20000);
-
-  } catch (error) {
-    pendingNonce = null;
-    busy = false;
-    show("Terjadi kesalahan: " + error.message);
-  }
+  setTimeout(() => {
+    if (pendingNonce === nonce) {
+      pendingNonce = null;
+      busy = false;
+      show("Server belum memberikan jawaban. Periksa koneksi dan deployment.");
+    }
+  }, 20000);
 }
 
+window.addEventListener("message", event => {
+  const msg = event.data;
 
-window.addEventListener("message",event=>{
-  const msg=event.data;
+  if (!msg || msg.type !== "SEPEDA_RESPONSE") return;
+  if (!pendingNonce || msg.nonce !== pendingNonce) return;
 
-  if(!msg || msg.type!=="SEPEDA_RESPONSE")return;
-  if(!pendingNonce || msg.nonce!==pendingNonce)return;
+  pendingNonce = null;
+  busy = false;
 
-  pendingNonce=null;
-  busy=false;
+  const response = msg.result;
 
-  const response=msg.result;
-
-  if(!response.success){
-    show("GAGAL: "+response.error);
+  if (!response.success) {
+    show("GAGAL: " + response.error);
     return;
   }
 
-  if(response.data && response.data.participants){
+  if (response.data && response.data.participants) {
     renderDashboard(response.data);
     show("Dashboard berhasil dimuat.");
     return;
   }
 
-  const p=response.data;
+  const p = response.data;
   show(
-    (p.duplicate?"QR SUDAH DIGUNAKAN":"CHECK-IN BERHASIL")+
-    "\n\nNama: "+p.name+
-    "\nNomor BIB: "+p.bib+
-    "\nAktivitas: "+p.activity+
-    "\n\n"+p.message
+    (p.duplicate ? "QR SUDAH DIGUNAKAN" : "CHECK-IN BERHASIL") +
+    "\n\nNama: " + p.name +
+    "\nNomor BIB: " + p.bib +
+    "\nAktivitas: " + p.activity +
+    "\n\n" + p.message
   );
 });
-
 
 async function startCamera() {
   if (!document.getElementById("pin").value.trim()) {
@@ -160,14 +148,31 @@ async function startCamera() {
 
   try {
     scanner = new Html5Qrcode("reader");
+    show("Mencari kamera belakang...");
+
+    const cameras = await Html5Qrcode.getCameras();
+
+    if (!cameras || cameras.length === 0) {
+      show("Kamera tidak ditemukan.");
+      scanner = null;
+      return;
+    }
+
+    const rearCamera = cameras.find(camera =>
+      /back|rear|environment|belakang/i.test(camera.label)
+    );
+
+    if (!rearCamera) {
+      show("Kamera belakang tidak terdeteksi. Scanner tidak akan memakai kamera depan.");
+      scanner = null;
+      return;
+    }
+
     show("Membuka kamera belakang...");
 
     await scanner.start(
-      { facingMode: { exact: "environment" } },
-      {
-        fps: 10,
-        qrbox: 250
-      },
+      rearCamera.id,
+      { fps: 10, qrbox: 250 },
       decodedText => {
         if (busy) return;
 
@@ -195,74 +200,36 @@ async function startCamera() {
     );
 
     started = true;
-    show("Kamera belakang aktif. Arahkan ke QR peserta.");
+    show("KAMERA BELAKANG AKTIF. Arahkan ke QR peserta.");
 
   } catch (error) {
-    show("Kamera belakang tidak tersedia atau tidak diizinkan: " + error);
-  }
-}
-const rearCamera = cameras.find(camera =>
-  /back|rear|environment|belakang/i.test(camera.label)
-);
-
-const selectedCamera = rearCamera || cameras[cameras.length - 1];
-
-await scanner.start(
-  selectedCamera.id,
-      {fps:10,qrbox:250},
-      decodedText=>{
-        if(busy)return;
-
-        let token=decodedText;
-
-        try{
-          const url=new URL(decodedText);
-          token=url.searchParams.get("p")||decodedText;
-        }catch(e){}
-
-        if(!token || !/^[a-zA-Z0-9_-]+$/.test(token)){
-          show("QR tidak memiliki token peserta yang valid.");
-          return;
-        }
-
-        busy=true;
-        show("QR terdeteksi. Memeriksa peserta...");
-        sendRequest("scan",{
-          token:token,
-          activity:document.getElementById("activity").value
-        });
-      },
-      ()=>{}
-    );
-
-    started=true;
-    show("Kamera aktif. Arahkan ke QR peserta.");
-
-  }catch(error){
-    show("Kamera gagal dibuka: "+error);
+    started = false;
+    scanner = null;
+    show("Kamera belakang gagal dibuka: " + error);
   }
 }
 
-async function stopCamera(){
-  if(scanner && started){
-    try{
+async function stopCamera() {
+  if (scanner && started) {
+    try {
       await scanner.stop();
-      started=false;
+      started = false;
+      scanner = null;
       show("Kamera dihentikan.");
-    }catch(error){
-      show("Gagal menghentikan kamera: "+error);
+    } catch (error) {
+      show("Gagal menghentikan kamera: " + error);
     }
   }
 }
 
-function loadDashboard(){
+function loadDashboard() {
   sendRequest("dashboard");
 }
 
-function renderDashboard(data){
-  const target=document.getElementById("dashboard");
+function renderDashboard(data) {
+  const target = document.getElementById("dashboard");
 
-  target.innerHTML=`
+  target.innerHTML = `
     <h3>Dashboard SEPEDA</h3>
     <p>Total peserta: ${data.total}</p>
     <p>Sudah ambil BIB: ${data.bibTaken}</p>
@@ -271,15 +238,15 @@ function renderDashboard(data){
     <hr>
   `;
 
-  data.participants.forEach(p=>{
-    const item=document.createElement("div");
-    item.style.padding="10px";
-    item.style.borderBottom="1px solid #ddd";
-    item.textContent=
-      p.name+" | BIB "+p.bib+
-      " | BIB: "+p.bibTaken+
-      " | Pos 1: "+p.pos1+
-      " | Pos 2: "+p.pos2;
+  data.participants.forEach(p => {
+    const item = document.createElement("div");
+    item.style.padding = "10px";
+    item.style.borderBottom = "1px solid #ddd";
+    item.textContent =
+      p.name + " | BIB " + p.bib +
+      " | BIB: " + p.bibTaken +
+      " | Pos 1: " + p.pos1 +
+      " | Pos 2: " + p.pos2;
     target.appendChild(item);
   });
 }
