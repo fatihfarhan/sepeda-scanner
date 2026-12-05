@@ -148,15 +148,22 @@ async function startCamera(){
     scanner=new Html5Qrcode("reader");
     show("Mendeteksi kamera...");
 
-    const cameras=await Html5Qrcode.getCameras();
+   const cameras = await Html5Qrcode.getCameras();
 
-    if(!cameras.length){
-      show("Kamera tidak ditemukan.");
-      return;
-    }
+if (!cameras.length) {
+  show("Kamera tidak ditemukan.");
+  return;
+}
 
-    await scanner.start(
-      cameras[0].id,
+// Prioritaskan kamera belakang
+const rearCamera = cameras.find(camera =>
+  /back|rear|environment|belakang/i.test(camera.label)
+);
+
+const selectedCamera = rearCamera || cameras[cameras.length - 1];
+
+await scanner.start(
+  selectedCamera.id,
       {fps:10,qrbox:250},
       decodedText=>{
         if(busy)return;
