@@ -1,0 +1,104 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SEPEDA QR Scanner</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f1f5f9;
+      margin: 0;
+      padding: 20px;
+      text-align: center;
+    }
+    .container {
+      max-width: 500px;
+      margin: 30px auto;
+      background: white;
+      padding: 20px;
+      border-radius: 15px;
+    }
+    h1 { color: #17365d; }
+    button {
+      padding: 12px 20px;
+      margin: 8px;
+      border: 0;
+      border-radius: 8px;
+      background: #17365d;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    #reader { width: 100%; margin-top: 20px; }
+    #result {
+      margin-top: 20px;
+      padding: 15px;
+      background: #e2e8f0;
+      border-radius: 8px;
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>SEPEDA QR Scanner</h1>
+    <p>Uji kamera untuk sistem pemindaian peserta.</p>
+
+    <button onclick="startCamera()">DETEKSI KAMERA</button>
+    <button onclick="stopCamera()">HENTIKAN KAMERA</button>
+
+    <div id="reader"></div>
+    <div id="result">Kamera belum dijalankan.</div>
+  </div>
+
+  <script>
+    let scanner = null;
+    let started = false;
+
+    async function startCamera() {
+      const result = document.getElementById("result");
+
+      try {
+        if (started) return;
+
+        scanner = new Html5Qrcode("reader");
+        result.innerText = "Meminta izin kamera...";
+
+        const cameras = await Html5Qrcode.getCameras();
+
+        if (!cameras || cameras.length === 0) {
+          result.innerText = "Kamera tidak ditemukan.";
+          return;
+        }
+
+        await scanner.start(
+          cameras[0].id,
+          { fps: 10, qrbox: 250 },
+          (decodedText) => {
+            result.innerText = "QR TERDETEKSI:\n" + decodedText;
+          },
+          () => {}
+        );
+
+        started = true;
+        result.innerText = "Kamera berhasil aktif. Arahkan ke QR.";
+
+      } catch (error) {
+        result.innerText = "GAGAL MEMBUKA KAMERA:\n" + error;
+      }
+    }
+
+    async function stopCamera() {
+      if (scanner && started) {
+        await scanner.stop();
+        started = false;
+        document.getElementById("result").innerText =
+          "Kamera dihentikan.";
+      }
+    }
+  </script>
+</body>
+</html>
