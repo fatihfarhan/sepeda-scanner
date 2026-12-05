@@ -136,26 +136,58 @@ window.addEventListener("message",event=>{
   );
 });
 
-async function startCamera(){
-  if(!document.getElementById("pin").value.trim()){
+
+async function startCamera() {
+  if (!document.getElementById("pin").value.trim()) {
     show("Masukkan PIN petugas terlebih dahulu.");
     return;
   }
 
-  if(started)return;
+  if (started) return;
 
-  try{
-    scanner=new Html5Qrcode("reader");
-    show("Mendeteksi kamera...");
+  try {
+    scanner = new Html5Qrcode("reader");
+    show("Membuka kamera belakang...");
 
-   const cameras = await Html5Qrcode.getCameras();
+    await scanner.start(
+      { facingMode: { exact: "environment" } },
+      {
+        fps: 10,
+        qrbox: 250
+      },
+      decodedText => {
+        if (busy) return;
 
-if (!cameras.length) {
-  show("Kamera tidak ditemukan.");
-  return;
+        let token = decodedText;
+
+        try {
+          const url = new URL(decodedText);
+          token = url.searchParams.get("p") || decodedText;
+        } catch (e) {}
+
+        if (!token || !/^[a-zA-Z0-9_-]+$/.test(token)) {
+          show("QR tidak memiliki token peserta yang valid.");
+          return;
+        }
+
+        busy = true;
+        show("QR terdeteksi. Memeriksa peserta...");
+
+        sendRequest("scan", {
+          token: token,
+          activity: document.getElementById("activity").value
+        });
+      },
+      () => {}
+    );
+
+    started = true;
+    show("Kamera belakang aktif. Arahkan ke QR peserta.");
+
+  } catch (error) {
+    show("Kamera belakang tidak tersedia atau tidak diizinkan: " + error);
+  }
 }
-
-// Prioritaskan kamera belakang
 const rearCamera = cameras.find(camera =>
   /back|rear|environment|belakang/i.test(camera.label)
 );
