@@ -95,10 +95,30 @@ button.secondary {
 }
 
 #backButton {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  margin: 0;
+  border-radius: 50%;
   background: #17365d;
-  color: white;
-  margin-top: 25px;
-  font-size: 17px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  box-shadow: 0 3px 10px rgba(0,0,0,0.25);
+}
+
+#backButton svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: white;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 #dashboard {
@@ -175,10 +195,20 @@ body.scan-mode #dashboard {
 
   <div id="result">
     <div id="participantInfo"></div>
-    <button id="backButton" onclick="resumeCamera()">
-      KEMBALI SCAN
-    </button>
   </div>
+
+  <button
+    id="backButton"
+    onclick="exitScanMode()"
+    aria-label="Kembali ke halaman awal"
+    title="Kembali ke halaman awal">
+
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 10.5L12 3l9 7.5"></path>
+      <path d="M5.5 9.5V21h13V9.5"></path>
+      <path d="M9.5 21v-7h5v7"></path>
+    </svg>
+  </button>
 
 </div>
 
@@ -213,6 +243,7 @@ let requestTimer = null;
 const reader = document.getElementById("reader");
 const resultBox = document.getElementById("result");
 const statusBox = document.getElementById("status");
+const backButton = document.getElementById("backButton");
 
 function showStatus(message) {
   statusBox.innerText = message;
@@ -220,14 +251,16 @@ function showStatus(message) {
 
 function showResult(name, bib) {
   document.getElementById("participantInfo").innerText =
-    name + "\n\n" + bib;
+    name + (bib ? "\n\n" + bib : "");
 
   resultBox.style.display = "block";
+  backButton.style.display = "flex";
 }
 
 function hideResult() {
   resultBox.style.display = "none";
   document.getElementById("participantInfo").innerText = "";
+  backButton.style.display = "none";
 }
 
 /* MASUK MODE SCAN */
@@ -304,15 +337,16 @@ async function startCamera() {
         if (!token || !/^[a-zA-Z0-9_-]+$/.test(token)) {
           busy = true;
           await stopScanner();
-
+          reader.style.display = "none";
           showResult("QR TIDAK VALID", "");
-
           return;
         }
 
         busy = true;
 
         await stopScanner();
+
+        reader.style.display = "none";
 
         sendRequest("scan", {
           token: token,
@@ -335,7 +369,7 @@ async function startCamera() {
     }
 
     scanner = null;
-    exitScanMode();
+    await exitScanMode();
 
     alert("Kamera belakang gagal dibuka:\n" + error);
   }
@@ -478,24 +512,12 @@ window.addEventListener("message", event => {
   }
 });
 
-/* TOMBOL KEMBALI SCAN */
-
-async function resumeCamera() {
-  if (!scanMode) return;
-
-  busy = false;
-  hideResult();
-
-  reader.style.display = "block";
-
-  await startCamera();
-}
-
-/* KELUAR DARI MODE SCAN */
+/* KEMBALI KE HALAMAN AWAL */
 
 async function exitScanMode() {
   clearTimeout(requestTimer);
 
+  pendingNonce = null;
   scanMode = false;
   busy = false;
 
