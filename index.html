@@ -8,9 +8,7 @@
 <script src="https://unpkg.com/html5-qrcode"></script>
 
 <style>
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
   font-family: Arial, sans-serif;
@@ -60,9 +58,7 @@ button {
   width: 100%;
 }
 
-button.secondary {
-  background: #64748b;
-}
+button.secondary { background: #64748b; }
 
 .small {
   font-size: 13px;
@@ -126,8 +122,6 @@ button.secondary {
   line-height: 1.6;
 }
 
-/* MODE SCAN */
-
 body.scan-mode {
   background: #000;
   padding: 0;
@@ -171,11 +165,7 @@ body.scan-mode #dashboard {
     <p class="small">Sistem pemindaian peserta dan checkpoint</p>
 
     <label>PIN Petugas</label>
-    <input
-      id="pin"
-      type="password"
-      placeholder="Masukkan PIN petugas"
-    >
+    <input id="pin" type="password" placeholder="Masukkan PIN petugas">
 
     <label>Aktivitas</label>
     <select id="activity">
@@ -197,11 +187,8 @@ body.scan-mode #dashboard {
     <div id="participantInfo"></div>
   </div>
 
-  <button
-    id="backButton"
-    onclick="exitScanMode()"
-    aria-label="Kembali ke halaman awal"
-    title="Kembali ke halaman awal">
+  <button id="backButton" onclick="exitScanMode()"
+    aria-label="Kembali ke halaman awal" title="Kembali">
 
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M3 10.5L12 3l9 7.5"></path>
@@ -212,15 +199,9 @@ body.scan-mode #dashboard {
 
 </div>
 
-<iframe
-  name="sepedaFrame"
-  id="sepedaFrame"
-  style="display:none">
-</iframe>
+<iframe name="sepedaFrame" id="sepedaFrame" style="display:none"></iframe>
 
-<form
-  id="apiForm"
-  method="POST"
+<form id="apiForm" method="POST"
   action="https://script.google.com/macros/s/AKfycbzN7RC_GBGuOG8d7dUhwPVXDpMu5QCpNA2F7d7rcsu2vRao2oD9IfDUHjplnIBdyli7/exec"
   target="sepedaFrame">
 
@@ -229,7 +210,6 @@ body.scan-mode #dashboard {
   <input type="hidden" name="activity">
   <input type="hidden" name="token">
   <input type="hidden" name="nonce">
-
 </form>
 
 <script>
@@ -245,13 +225,29 @@ const resultBox = document.getElementById("result");
 const statusBox = document.getElementById("status");
 const backButton = document.getElementById("backButton");
 
+/* STATUS */
+
 function showStatus(message) {
   statusBox.innerText = message;
 }
 
+/* FORMAT NOMOR BIB MENJADI 4 DIGIT */
+
+function formatBib(bib) {
+  if (bib === "" || bib === null || bib === undefined) {
+    return "-";
+  }
+
+  return String(bib).trim().padStart(4, "0");
+}
+
+/* MENAMPILKAN HASIL SCAN */
+
 function showResult(name, bib) {
+  const bibFormatted = formatBib(bib);
+
   document.getElementById("participantInfo").innerText =
-    name + (bib ? "\n\n" + bib : "");
+    name + "\n\n" + bibFormatted;
 
   resultBox.style.display = "block";
   backButton.style.display = "flex";
@@ -319,10 +315,7 @@ async function startCamera() {
 
     await scanner.start(
       rearCamera.id,
-      {
-        fps: 10,
-        qrbox: 250
-      },
+      { fps: 10, qrbox: 250 },
 
       async decodedText => {
         if (busy || !scanMode) return;
@@ -343,9 +336,7 @@ async function startCamera() {
         }
 
         busy = true;
-
         await stopScanner();
-
         reader.style.display = "none";
 
         sendRequest("scan", {
@@ -424,10 +415,8 @@ function sendRequest(action, extra = {}) {
 
   form.querySelector('[name="action"]').value = action;
   form.querySelector('[name="pin"]').value = pin;
-  form.querySelector('[name="activity"]').value =
-    extra.activity || "";
-  form.querySelector('[name="token"]').value =
-    extra.token || "";
+  form.querySelector('[name="activity"]').value = extra.activity || "";
+  form.querySelector('[name="token"]').value = extra.token || "";
   form.querySelector('[name="nonce"]').value = nonce;
 
   form.submit();
@@ -442,9 +431,7 @@ function sendRequest(action, extra = {}) {
       if (scanMode) {
         showResult("KONEKSI SERVER TERPUTUS", "");
       } else {
-        showStatus(
-          "Server belum memberikan jawaban. Periksa koneksi dan deployment."
-        );
+        showStatus("Server belum memberikan jawaban. Periksa koneksi dan deployment.");
       }
     }
   }, 20000);
@@ -468,14 +455,11 @@ window.addEventListener("message", event => {
 
     if (scanMode) {
       showResult(
-        "SCAN GAGAL\n" +
-        (response?.error || "Terjadi kesalahan."),
+        "SCAN GAGAL\n" + (response?.error || "Terjadi kesalahan."),
         ""
       );
     } else {
-      showStatus(
-        "GAGAL: " + (response?.error || "Terjadi kesalahan.")
-      );
+      showStatus("GAGAL: " + (response?.error || "Terjadi kesalahan."));
     }
 
     return;
@@ -499,13 +483,13 @@ window.addEventListener("message", event => {
 
     showResult(
       p.name || "-",
-      p.bib || "-"
+      p.bib
     );
   } else {
     showStatus(
       (p.duplicate ? "QR SUDAH DIGUNAKAN" : "CHECK-IN BERHASIL") +
       "\nNama: " + p.name +
-      "\nNomor BIB: " + p.bib +
+      "\nNomor BIB: " + formatBib(p.bib) +
       "\nAktivitas: " + p.activity +
       "\n" + p.message
     );
@@ -557,7 +541,7 @@ function renderDashboard(data) {
     item.style.borderBottom = "1px solid #ddd";
 
     item.textContent =
-      p.name + " | BIB " + p.bib +
+      p.name + " | BIB " + formatBib(p.bib) +
       " | BIB: " + p.bibTaken +
       " | Pos 1: " + p.pos1 +
       " | Pos 2: " + p.pos2;
