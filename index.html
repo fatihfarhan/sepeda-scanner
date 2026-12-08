@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -5,55 +6,183 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SEPEDA QR Scanner</title>
 <script src="https://unpkg.com/html5-qrcode"></script>
+
 <style>
-*{box-sizing:border-box}
-body{font-family:Arial,sans-serif;background:#f1f5f9;margin:0;padding:18px;color:#172033}
-.container{max-width:550px;margin:20px auto;background:white;padding:22px;border-radius:16px}
-h1{text-align:center;color:#17365d}
-label{display:block;margin-top:14px;font-weight:bold}
-input,select{width:100%;padding:12px;margin-top:7px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px}
-button{padding:13px;border:0;border-radius:8px;background:#17365d;color:white;font-weight:bold;cursor:pointer;margin-top:12px;width:100%}
-button.secondary{background:#64748b}
-#reader{width:100%;margin-top:18px}
-#result{margin-top:18px;padding:16px;background:#e2e8f0;border-radius:10px;overflow-wrap:anywhere;line-height:1.6;white-space:pre-line}
-.small{font-size:13px;color:#64748b;text-align:center}
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: #f1f5f9;
+  margin: 0;
+  padding: 18px;
+  color: #172033;
+}
+
+.container {
+  max-width: 550px;
+  margin: 20px auto;
+  background: white;
+  padding: 22px;
+  border-radius: 16px;
+}
+
+h1 {
+  text-align: center;
+  color: #17365d;
+}
+
+label {
+  display: block;
+  margin-top: 14px;
+  font-weight: bold;
+}
+
+input, select {
+  width: 100%;
+  padding: 12px;
+  margin-top: 7px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+button {
+  padding: 13px;
+  border: 0;
+  border-radius: 8px;
+  background: #17365d;
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+  margin-top: 12px;
+  width: 100%;
+}
+
+button.secondary {
+  background: #64748b;
+}
+
+.small {
+  font-size: 13px;
+  color: #64748b;
+  text-align: center;
+}
+
+#reader {
+  width: 100%;
+  margin-top: 18px;
+  display: none;
+}
+
+#result {
+  display: none;
+  margin-top: 18px;
+  padding: 25px 15px;
+  background: #e2e8f0;
+  border-radius: 12px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+  white-space: pre-line;
+  font-size: 23px;
+  font-weight: bold;
+}
+
+#dashboard {
+  margin-top: 18px;
+  line-height: 1.6;
+}
+
+/* MODE SCAN: HANYA KAMERA */
+body.scan-mode {
+  background: #000;
+  padding: 0;
+}
+
+body.scan-mode .container {
+  max-width: 100%;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: #000;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+body.scan-mode #reader {
+  display: block;
+  width: 100%;
+  margin: 0;
+}
+
+body.scan-mode #result {
+  margin: 20px;
+  background: #fff;
+  color: #17365d;
+}
+
+body.scan-mode #dashboard {
+  display: none;
+}
 </style>
 </head>
+
 <body>
 
 <div class="container">
-<h1>SEPEDA QR SCANNER</h1>
-<p class="small">Sistem pemindaian peserta dan checkpoint</p>
 
-<label>PIN Petugas</label>
-<input id="pin" type="password" placeholder="Masukkan PIN petugas">
+  <div id="setup">
+    <h1>SEPEDA QR SCANNER</h1>
+    <p class="small">Sistem pemindaian peserta dan checkpoint</p>
 
-<label>Aktivitas</label>
-<select id="activity">
-<option value="AMBIL_BIB">Pengambilan BIB</option>
-<option value="POS_1">Check-in Pos 1</option>
-<option value="POS_2">Check-in Pos 2</option>
-</select>
+    <label>PIN Petugas</label>
+    <input
+      id="pin"
+      type="password"
+      placeholder="Masukkan PIN petugas"
+    >
 
-<button onclick="startCamera()">MULAI SCAN QR</button>
-<button class="secondary" onclick="stopCamera()">HENTIKAN KAMERA</button>
-<button class="secondary" onclick="loadDashboard()">MUAT DASHBOARD</button>
+    <label>Aktivitas</label>
+    <select id="activity">
+      <option value="AMBIL_BIB">Pengambilan BIB</option>
+      <option value="POS_1">Check-in Pos 1</option>
+      <option value="POS_2">Check-in Pos 2</option>
+    </select>
 
-<div id="reader"></div>
-<div id="result">Scanner siap digunakan.</div>
-<div id="dashboard"></div>
+    <button onclick="startScanMode()">MULAI SCAN QR</button>
+    <button class="secondary" onclick="loadDashboard()">MUAT DASHBOARD</button>
+
+    <div id="dashboard"></div>
+    <div id="status" class="small">Scanner siap digunakan.</div>
+  </div>
+
+  <div id="reader"></div>
+  <div id="result"></div>
+
 </div>
 
-<iframe name="sepedaFrame" id="sepedaFrame" style="display:none"></iframe>
+<iframe
+  name="sepedaFrame"
+  id="sepedaFrame"
+  style="display:none">
+</iframe>
 
-<form id="apiForm" method="POST"
-action="https://script.google.com/macros/s/AKfycbzN7RC_GBGuOG8d7dUhwPVXDpMu5QCpNA2F7d7rcsu2vRao2oD9IfDUHjplnIBdyli7/exec"
-target="sepedaFrame">
-<input type="hidden" name="action">
-<input type="hidden" name="pin">
-<input type="hidden" name="activity">
-<input type="hidden" name="token">
-<input type="hidden" name="nonce">
+<form
+  id="apiForm"
+  method="POST"
+  action="https://script.google.com/macros/s/AKfycbzN7RC_GBGuOG8d7dUhwPVXDpMu5QCpNA2F7d7rcsu2vRao2oD9IfDUHjplnIBdyli7/exec"
+  target="sepedaFrame">
+
+  <input type="hidden" name="action">
+  <input type="hidden" name="pin">
+  <input type="hidden" name="activity">
+  <input type="hidden" name="token">
+  <input type="hidden" name="nonce">
+
 </form>
 
 <script>
@@ -61,101 +190,80 @@ let scanner = null;
 let started = false;
 let busy = false;
 let pendingNonce = null;
+let scanMode = false;
+let restartTimer = null;
+let requestTimer = null;
 
+const reader = document.getElementById("reader");
 const resultBox = document.getElementById("result");
+const statusBox = document.getElementById("status");
 
-function show(message) {
-  resultBox.innerText = message;
+function showStatus(message) {
+  statusBox.innerText = message;
 }
 
-function sendRequest(action, extra = {}) {
+function showResult(message) {
+  resultBox.innerText = message;
+  resultBox.style.display = "block";
+}
+
+function hideResult() {
+  resultBox.innerText = "";
+  resultBox.style.display = "none";
+}
+
+function makeNonce() {
+  if (window.crypto && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+
+  return String(Date.now()) +
+    Math.random().toString(36).slice(2);
+}
+
+/* MASUK KE MODE SCAN */
+
+async function startScanMode() {
   const pin = document.getElementById("pin").value.trim();
 
   if (!pin) {
-    show("Masukkan PIN petugas terlebih dahulu.");
+    showStatus("Masukkan PIN petugas terlebih dahulu.");
     return;
   }
 
-  if (pendingNonce) {
-    show("Permintaan sebelumnya masih diproses.");
-    return;
-  }
+  if (scanMode) return;
 
-  const nonce = (crypto.randomUUID)
-    ? crypto.randomUUID()
-    : String(Date.now()) + Math.random().toString(36).slice(2);
-
-  pendingNonce = nonce;
-
-  const form = document.getElementById("apiForm");
-  form.querySelector('[name="action"]').value = action;
-  form.querySelector('[name="pin"]').value = pin;
-  form.querySelector('[name="activity"]').value = extra.activity || "";
-  form.querySelector('[name="token"]').value = extra.token || "";
-  form.querySelector('[name="nonce"]').value = nonce;
-
-  show("Menghubungkan ke database SEPEDA...");
-  form.submit();
-
-  setTimeout(() => {
-    if (pendingNonce === nonce) {
-      pendingNonce = null;
-      busy = false;
-      show("Server belum memberikan jawaban. Periksa koneksi dan deployment.");
-    }
-  }, 20000);
-}
-
-window.addEventListener("message", event => {
-  const msg = event.data;
-
-  if (!msg || msg.type !== "SEPEDA_RESPONSE") return;
-  if (!pendingNonce || msg.nonce !== pendingNonce) return;
-
-  pendingNonce = null;
+  scanMode = true;
   busy = false;
 
-  const response = msg.result;
+  document.body.classList.add("scan-mode");
 
-  if (!response.success) {
-    show("GAGAL: " + response.error);
-    return;
-  }
+  document.getElementById("setup").style.display = "none";
+  document.getElementById("dashboard").style.display = "none";
 
-  if (response.data && response.data.participants) {
-    renderDashboard(response.data);
-    show("Dashboard berhasil dimuat.");
-    return;
-  }
+  hideResult();
+  reader.style.display = "block";
 
-  const p = response.data;
-  show(
-    (p.duplicate ? "QR SUDAH DIGUNAKAN" : "CHECK-IN BERHASIL") +
-    "\n\nNama: " + p.name +
-    "\nNomor BIB: " + p.bib +
-    "\nAktivitas: " + p.activity +
-    "\n\n" + p.message
-  );
-});
+  await startCamera();
+}
+
+/* MEMBUKA KAMERA BELAKANG */
 
 async function startCamera() {
-  if (!document.getElementById("pin").value.trim()) {
-    show("Masukkan PIN petugas terlebih dahulu.");
-    return;
-  }
-
-  if (started) return;
+  if (!scanMode || started || busy) return;
 
   try {
     scanner = new Html5Qrcode("reader");
-    show("Mencari kamera belakang...");
 
     const cameras = await Html5Qrcode.getCameras();
 
-    if (!cameras || cameras.length === 0) {
-      show("Kamera tidak ditemukan.");
+    if (!scanMode) {
       scanner = null;
       return;
+    }
+
+    if (!cameras || cameras.length === 0) {
+      throw new Error("Kamera tidak ditemukan.");
     }
 
     const rearCamera = cameras.find(camera =>
@@ -163,64 +271,255 @@ async function startCamera() {
     );
 
     if (!rearCamera) {
-      show("Kamera belakang tidak terdeteksi. Scanner tidak akan memakai kamera depan.");
-      scanner = null;
-      return;
+      throw new Error(
+        "Kamera belakang tidak terdeteksi. Kamera depan tidak akan digunakan."
+      );
     }
-
-    show("Membuka kamera belakang...");
 
     await scanner.start(
       rearCamera.id,
-      { fps: 10, qrbox: 250 },
-      decodedText => {
-        if (busy) return;
+      {
+        fps: 10,
+        qrbox: 250
+      },
+
+      async decodedText => {
+        if (busy || !scanMode) return;
 
         let token = decodedText;
 
         try {
           const url = new URL(decodedText);
           token = url.searchParams.get("p") || decodedText;
-        } catch (e) {}
+        } catch (error) {}
 
         if (!token || !/^[a-zA-Z0-9_-]+$/.test(token)) {
-          show("QR tidak memiliki token peserta yang valid.");
+          busy = true;
+          await stopScanner();
+          showResult("QR TIDAK VALID");
+
+          setTimeout(() => {
+            resumeCamera();
+          }, 2000);
+
           return;
         }
 
         busy = true;
-        show("QR terdeteksi. Memeriksa peserta...");
+
+        await stopScanner();
 
         sendRequest("scan", {
           token: token,
           activity: document.getElementById("activity").value
         });
       },
+
       () => {}
     );
 
     started = true;
-    show("KAMERA BELAKANG AKTIF. Arahkan ke QR peserta.");
 
   } catch (error) {
     started = false;
+
+    if (scanner) {
+      try {
+        await scanner.clear();
+      } catch (e) {}
+    }
+
     scanner = null;
-    show("Kamera belakang gagal dibuka: " + error);
+
+    exitScanMode();
+
+    alert("Kamera belakang gagal dibuka:\n" + error);
   }
 }
 
-async function stopCamera() {
-  if (scanner && started) {
-    try {
-      await scanner.stop();
-      started = false;
-      scanner = null;
-      show("Kamera dihentikan.");
-    } catch (error) {
-      show("Gagal menghentikan kamera: " + error);
-    }
+/* MENGHENTIKAN KAMERA */
+
+async function stopScanner() {
+  if (!scanner) {
+    started = false;
+    return;
   }
+
+  try {
+    if (started) {
+      await scanner.stop();
+    }
+  } catch (error) {}
+
+  started = false;
+
+  try {
+    await scanner.clear();
+  } catch (error) {}
+
+  scanner = null;
 }
+
+/* MENGIRIM DATA KE GOOGLE APPS SCRIPT */
+
+function sendRequest(action, extra = {}) {
+  const pin = document.getElementById("pin").value.trim();
+
+  if (!pin) {
+    busy = false;
+    exitScanMode();
+    alert("PIN petugas belum diisi.");
+    return;
+  }
+
+  if (pendingNonce) return;
+
+  const nonce = makeNonce();
+  pendingNonce = nonce;
+
+  const form = document.getElementById("apiForm");
+
+  form.querySelector('[name="action"]').value = action;
+  form.querySelector('[name="pin"]').value = pin;
+  form.querySelector('[name="activity"]').value =
+    extra.activity || "";
+  form.querySelector('[name="token"]').value =
+    extra.token || "";
+  form.querySelector('[name="nonce"]').value = nonce;
+
+  form.submit();
+
+  clearTimeout(requestTimer);
+
+  requestTimer = setTimeout(() => {
+    if (pendingNonce === nonce) {
+      pendingNonce = null;
+      busy = false;
+
+      if (scanMode) {
+        showResult("KONEKSI SERVER TERPUTUS");
+
+        restartTimer = setTimeout(() => {
+          resumeCamera();
+        }, 2000);
+      } else {
+        showStatus("Server belum memberikan jawaban. Periksa koneksi dan deployment.");
+      }
+    }
+  }, 20000);
+}
+
+/* MENERIMA JAWABAN DARI SERVER */
+
+window.addEventListener("message", async event => {
+  const msg = event.data;
+
+  if (!msg || msg.type !== "SEPEDA_RESPONSE") return;
+  if (!pendingNonce || msg.nonce !== pendingNonce) return;
+
+  clearTimeout(requestTimer);
+  pendingNonce = null;
+
+  const response = msg.result;
+
+  if (!response || !response.success) {
+    busy = false;
+
+    if (scanMode) {
+      showResult(
+        "SCAN GAGAL\n" +
+        (response?.error || "Terjadi kesalahan.")
+      );
+
+      restartTimer = setTimeout(() => {
+        resumeCamera();
+      }, 2500);
+    } else {
+      showStatus(
+        "GAGAL: " + (response?.error || "Terjadi kesalahan.")
+      );
+    }
+
+    return;
+  }
+
+  /* JAWABAN DASHBOARD */
+
+  if (response.data && response.data.participants) {
+    busy = false;
+    renderDashboard(response.data);
+    showStatus("Dashboard berhasil dimuat.");
+    return;
+  }
+
+  /* JAWABAN SCAN PESERTA */
+
+  const p = response.data || {};
+
+  if (scanMode) {
+    const name = p.name || "-";
+    const bib = p.bib || "-";
+
+    reader.style.display = "none";
+
+    showResult(
+      "NAMA PESERTA\n" +
+      name +
+      "\n\nNOMOR BIB\n" +
+      bib
+    );
+
+    restartTimer = setTimeout(() => {
+      resumeCamera();
+    }, 3000);
+
+  } else {
+    showStatus(
+      (p.duplicate ? "QR SUDAH DIGUNAKAN" : "CHECK-IN BERHASIL") +
+      "\nNama: " + p.name +
+      "\nNomor BIB: " + p.bib +
+      "\nAktivitas: " + p.activity +
+      "\n" + p.message
+    );
+  }
+});
+
+/* AKTIFKAN KAMERA KEMBALI */
+
+async function resumeCamera() {
+  clearTimeout(restartTimer);
+
+  if (!scanMode) return;
+
+  busy = false;
+  hideResult();
+
+  reader.style.display = "block";
+
+  await startCamera();
+}
+
+/* KELUAR DARI MODE SCAN */
+
+async function exitScanMode() {
+  clearTimeout(restartTimer);
+  clearTimeout(requestTimer);
+
+  scanMode = false;
+  busy = false;
+
+  await stopScanner();
+
+  document.body.classList.remove("scan-mode");
+
+  document.getElementById("setup").style.display = "block";
+  document.getElementById("dashboard").style.display = "block";
+
+  reader.style.display = "none";
+  hideResult();
+}
+
+/* DASHBOARD */
 
 function loadDashboard() {
   sendRequest("dashboard");
@@ -240,16 +539,28 @@ function renderDashboard(data) {
 
   data.participants.forEach(p => {
     const item = document.createElement("div");
+
     item.style.padding = "10px";
     item.style.borderBottom = "1px solid #ddd";
+
     item.textContent =
       p.name + " | BIB " + p.bib +
       " | BIB: " + p.bibTaken +
       " | Pos 1: " + p.pos1 +
       " | Pos 2: " + p.pos2;
+
     target.appendChild(item);
   });
 }
+
+/* TEKAN ESC UNTUK KELUAR DARI MODE SCAN */
+
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && scanMode) {
+    exitScanMode();
+  }
+});
 </script>
+
 </body>
 </html>
